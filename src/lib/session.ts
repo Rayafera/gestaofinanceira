@@ -1,36 +1,58 @@
-import { getIronSession, IronSession, SessionOptions } from "iron-session";
+import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
+import { getIronSession } from "iron-session";
+import { db } from "@/lib/db";
+import { sessionOptions, SessionData } from "@/lib/session";
 
-export interface SessionData {
-  userId:   string;
-  username: string;
-  name:     string;
-  role:     "USER" | "ADMIN";
-}
+export const dynamic = "force-dynamic";
 
-export const sessionOptions: SessionOptions = {
-  password: process.env.SESSION_SECRET as string,
-  cookieName: "fos_sess",
-  cookieOptions: {
-    secure:   process.env.NODE_ENV === "production",
-    httpOnly: true,
-    sameSite: "lax",
-    maxAge:   60 * 60 * 24 * 7, // 7 days
-  },
-};
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const username = String(body.username || "").trim().toLowerCase();
+    const password = String(body.password || "");
 
-export async function getSession(): Promise<IronSession<SessionData>> {
-  return getIronSession<SessionData>(await cookies(), sessionOptions);
-}
+    if (!username || !password) {
+      return NextResponse.json(
+        { error: "Usuário e senha são obrigatórios." },
+        { status: 400 }
+      );
+    }
 
-export async function requireAuth(): Promise<SessionData> {
-  const s = await getSession();
-  if (!s.userId) throw new Error("UNAUTHENTICATED");
-  return s as SessionData;
-}
+    const user = await db.user.findUnique({
+      where: { username },
+    });
 
-export async function requireAdmin(): Promise<SessionData> {
-  const user = await requireAuth();
-  if (user.role !== "ADMIN") throw new Error("FORBIDDEN");
-  return user;
+    if (!user || !user.active) {
+      return NextResponse.json(
+        { error: "Usuário ou senha inválidos." },
+        { status: 401 }
+      );
+    }
+
+    const valid = await bcrypt.compare(password, user.password);
+
+    if (!valid) {
+      return NextResponse.json(
+        { error: "Usuário ou senha inválidos." },
+        { status: 401 }
+      );
+    }
+
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
+    session.userId = user.id;
+    session.username = user.username;
+    session.name = user.name;
+    session.role = user.role as "USER" | "ADMIN";
+    await session.save();
+
+    return NextResponse.json({
+      ok: true,
+      redirect: user.role === "ADMIN" ? "/admin" : "/dashboard",
+    });
+  } catch (e) {
+    console.error("[POST /api/auth/login]", e);
+    return NextResponse.json({ error: "Erro interno." }, { status: 500 });
+  }
 }

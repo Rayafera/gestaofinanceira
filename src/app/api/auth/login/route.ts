@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
 import { getIronSession } from "iron-session";
 import { db } from "@/lib/db";
 import { sessionOptions, SessionData } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,21 +40,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const response = NextResponse.json({
-      ok: true,
-      redirect: user.role === "ADMIN" ? "/admin" : "/dashboard",
-    });
-
-    const session = await getIronSession<SessionData>(req, response, sessionOptions);
-
+    const session = await getIronSession<SessionData>(cookies(), sessionOptions);
     session.userId = user.id;
     session.username = user.username;
     session.name = user.name;
     session.role = user.role as "USER" | "ADMIN";
-
     await session.save();
 
-    return response;
+    return NextResponse.json({
+      ok: true,
+      redirect: user.role === "ADMIN" ? "/admin" : "/dashboard",
+    });
   } catch (e) {
     console.error("[POST /api/auth/login]", e);
     return NextResponse.json({ error: "Erro interno." }, { status: 500 });
