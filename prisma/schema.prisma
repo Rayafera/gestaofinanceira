@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  name      String
+  password  String
+  role      Role     @default(USER)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  accounts     Account[]
+  cards        Card[]
+  transactions Transaction[]
+  bills        Bill[]
+  loans        Loan[]
+  safes        Safe[]
+  goals        Goal[]
+
+  settledBills     Json @default("{}")
+  settledCardBills Json @default("{}")
+  settledLoanBills Json @default("{}")
+  budget           Json @default("[]")
+
+  @@map("users")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Account {
+  id             String   @id @default(cuid())
+  userId         String
+  name           String
+  bank           String
+  type           String   @default("Corrente")
+  initialBalance Float    @default(0)
+  color          String   @default("#3b82f6")
+  createdAt      DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@map("accounts")
+}
+
+model Card {
+  id                 String   @id @default(cuid())
+  userId             String
+  name               String
+  bank               String
+  limit              Float    @default(0)
+  used               Float    @default(0)
+  initialUsed        Float    @default(0)
+  initialUsedCleared Boolean  @default(false)
+  closing            Int      @default(1)
+  due                Int      @default(1)
+  color              String   @default("#8b5cf6")
+  createdAt          DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@map("cards")
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  userId    String
+  desc      String
+  value     Float
+  type      String
+  catId     Int
+  date      String
+  accountId String?
+  cardId    String?
+  note      String?
+  extra     Json?
+  createdAt DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  card    Card?    @relation(fields: [cardId], references: [id], onDelete: SetNull)
+
+  @@map("transactions")
+}
+
+model Bill {
+  id             String   @id @default(cuid())
+  userId         String
+  desc           String
+  value          Float
+  catId          Int      @default(208)
+  dueDate        String
+  recurrence     String   @default("once")
+  status         String   @default("pending")
+  type           String
+  note           String?
+  accountId      String?
+  hasLimit       Boolean  @default(false)
+  currentInstall Int?
+  totalInstall   Int?
+  settledTxId    String?
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("bills")
+}
+
+model Loan {
+  id                String   @id @default(cuid())
+  userId            String
+  name              String
+  total             Float
+  paid              Float    @default(0)
+  installments      Int      @default(1)
+  installmentsDone  Int      @default(0)
+  rate              Float    @default(0)
+  type              String
+  partner           String?
+  loanDate          String?
+  startMonth        String?
+  singleInstallment Boolean  @default(false)
+  createdAt         DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("loans")
+}
+
+model Safe {
+  id             String   @id @default(cuid())
+  userId         String
+  name           String
+  balance        Float    @default(0)
+  initialBalance Float    @default(0)
+  icon           String   @default("🏦")
+  color          String   @default("#10b981")
+  accountId      String?
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("safes")
+}
+
+model Goal {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  target    Float
+  current   Float    @default(0)
+  deadline  String?
+  color     String   @default("#f59e0b")
+  icon      String   @default("🎯")
+  accountId String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("goals")
+}
