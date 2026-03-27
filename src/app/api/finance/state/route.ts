@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/session";
 
+export const dynamic = "force-dynamic";
+
 /* ── GET — load full financial state for the logged-in user ──────────────── */
 export async function GET() {
   try {
