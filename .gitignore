@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+.env.local
+.vercel
+dist
+build
+coverage
+npm-debug.log*
